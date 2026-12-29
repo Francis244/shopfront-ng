@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopfront NG — a small Nigerian shop as an open agentic website</title>
+<meta name="description" content="Demo: customers and other agents can ask, compare, fill a cart and place a demo order at a small Enugu phone-accessories shop. The seller pays nothing for AI calls.">
+<link rel="agent-manifest" href="./agent-manifest.json">
+<style>
+  :root { --green:#0b6e4f; --ink:#14201a; --bg:#f6f8f7; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--green); color:#fff; padding:20px 16px; }
+  header h1 { margin:0 0 6px; font-size:1.5rem; }
+  header p { margin:0; opacity:.92; max-width:880px; }
+  main { max-width:880px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  section { background:var(--card); border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  h2 { margin-top:0; font-size:1.1rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
+  .product { border:1px solid #e2e8e4; border-radius:10px; padding:12px; display:grid; gap:4px; }
+  .price { font-weight:700; color:var(--green); }
+  button { background:var(--green); color:#fff; border:0; border-radius:8px; padding:10px 14px; font-size:1rem; cursor:pointer; }
+  button.secondary { background:#e7efeb; color:var(--ink); }
+  button:disabled { opacity:.55; cursor:wait; }
+  textarea, input, select { width:100%; padding:10px; border:1px solid #c9d4ce; border-radius:8px; font-size:1rem; margin:4px 0 10px; }
+  label { font-weight:600; font-size:.95rem; }
+  .note { font-size:.9rem; color:#43544b; }
+  #chat-log { display:grid; gap:8px; margin:10px 0; }
+  .msg { padding:10px 12px; border-radius:10px; background:#eef4f1; white-space:pre-wrap; }
+  .msg.me { background:#dcefe6; }
+  .msg.tool { background:#fff8e6; font-size:.9rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .chips button { background:#e7efeb; color:var(--ink); font-size:.9rem; padding:8px 10px; }
+  dialog { border:0; border-radius:12px; padding:20px; max-width:min(92vw,440px); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  footer { max-width:880px; margin:0 auto; padding:0 16px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shopfront NG</h1>
+  <p>Ada's Phone Accessories, Enugu — demo shop, sample prices. Ask the assistant, fill your cart, place a demo order. No payment is collected, and the seller pays nothing for AI calls: the assistant runs in your browser with your own key.</p>
+</header>
+<main>
+  <section aria-labelledby="products-h">
+    <h2 id="products-h">Products</h2>
+    <div class="grid" id="products"></div>
+    <p class="note">Open Monday to Saturday, 8:00am to 8:00pm WAT. Delivery: Trans-Ekulu ₦1,000 · Independence Layout ₦1,200 · New Haven ₦1,000 · Nsukka ₦2,500.</p>
+  </section>
+
+  <section aria-labelledby="cart-h">
+    <h2 id="cart-h">Your cart</h2>
+    <div id="cart">Your cart is empty.</div>
+  </section>
+
+  <section aria-labelledby="ask-h">
+    <h2 id="ask-h">Ask the shop assistant</h2>
+    <p class="note">The assistant reads this shop's real catalog, updates your cart on this page, and asks you to confirm before any order. Other agentic websites can discover this shop from its <a href="./agent-manifest.json">agent-manifest.json</a> and <a href="./shopfront_ng.network.json">network file</a>.</p>
+    <details id="settings-box">
+      <summary>⚙ AI model settings</summary>
+      <p class="note">Use your own key from Otari or OpenRouter, or any OpenAI-compatible provider that allows browser calls. Your key stays in this browser tab (session storage) and goes only to the provider you choose. Never share your key with the shop.</p>
+      <label for="provider">Provider</label>
+      <select id="provider">
+        <option value="https://api.otari.ai/api/v1">Otari (api.otari.ai)</option>
+        <option value="https://openrouter.ai/api/v1">OpenRouter (openrouter.ai)</option>
+        <option value="custom">Other OpenAI-compatible provider</option>
+      </select>
+      <label for="base-url">Provider base URL</label>
+      <input id="base-url" value="https://api.otari.ai/api/v1" autocomplete="off">
+      <label for="model">Model</label>
+      <input id="model" value="alibaba/qwen3.8-flash" autocomplete="off">
+      <label for="api-key">Your API key</label>
+      <input id="api-key" type="password" placeholder="Paste your key — it is not sent to this shop" autocomplete="off">
+      <div class="row">
+        <button id="save-settings" type="button">Save settings for this tab</button>
+        <button id="clear-settings" type="button" class="secondary">Forget key</button>
+      </div>
+      <p class="note" id="settings-status"></p>
+    </details>
+    <div class="chips" id="sample-queries"></div>
+    <div id="chat-log" aria-live="polite"></div>
+    <label for="chat-input">Your message</label>
+    <textarea id="chat-input" data-agent-check="input" rows="3" placeholder="Ask about products, prices, delivery, or say what to add to your cart"></textarea>
+    <p><button id="chat-send" data-agent-check="send" type="button">Send</button></p>
+    <p class="note" id="runtime-status">Loading the agent network…</p>
+  </section>
+
+  <section aria-labelledby="make-h">
+    <h2 id="make-h">Make yours — free, for small sellers</h2>
+    <p class="note">Fill in your shop and download your own <code>agent-manifest.json</code> and network file. Put them on any free static HTTPS host next to your shop page, and customers' agents can find and ask your shop. Nothing you type here leaves your browser.</p>
+    <label for="gen-shop">Shop name</label>
+    <input id="gen-shop" placeholder="e.g. Chidi Fabrics, Onitsha">
+    <label for="gen-products">Products, one per line: name, price in naira</label>
+    <textarea id="gen-products" rows="4" placeholder="Ankara fabric (6 yards), 15000&#10;Lace fabric (5 yards), 28000"></textarea>
+    <label for="gen-areas">Delivery areas, one per line: area, fee in naira</label>
+    <textarea id="gen-areas" rows="3" placeholder="Onitsha, 1500&#10;Awka, 2500"></textarea>
+    <div class="row">
+      <button id="gen-download" type="button">Download my agent files</button>
+    </div>
+    <p class="note" id="gen-status"></p>
+  </section>
+</main>
+<footer>
+  <p class="note">Shopfront NG is a demo built for the Open Agentic Web Challenge. Demo shop, sample prices, no payment collected, no real order sent. Agent instructions are public by design — see the network file.</p>
+</footer>
+
+<dialog id="confirm-dialog">
+  <h2>Confirm your demo order</h2>
+  <div id="confirm-details"></div>
+  <p class="note">No payment will be collected and nothing will be sent. You will get an order code and a WhatsApp-ready message.</p>
+  <div class="row">
+    <button id="confirm-yes" type="button">Yes, place demo order</button>
+    <button id="confirm-no" type="button" class="secondary">No, keep my cart</button>
+  </div>
+</dialog>
+
+<script type="module">
+  import { PRODUCTS, SHOP, ACTIONS, get_shop_state, add_to_cart, set_cart_quantities } from "./site-actions.js";
+  import { loadRuntime } from "./runtime/shopfront-runtime.js";
+
+  const fmt = (n) => "₦" + Number(n).toLocaleString("en-NG");
+  const grid = document.getElementById("products");
+  const cartEl = document.getElementById("cart");
+  const log = document.getElementById("chat-log");
+  const input = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("chat-send");
+  const statusEl = document.getElementById("runtime-status");
+  const history = [];
+
+  function renderCart() {
+    const { cart, cartTotal } = get_shop_state();
+    if (!cart.length) { cartEl.textContent = "Your cart is empty."; return; }
+    cartEl.innerHTML = "";
+    for (const line of cart) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const label = document.createElement("span");
+      label.textContent = `${line.qty} × ${line.name} — ${fmt(line.lineTotal)}`;
+      const minus = document.createElement("button");
+      minus.type = "button"; minus.className = "secondary"; minus.textContent = "−";
+      minus.setAttribute("aria-label", `Remove one ${line.name}`);
+      minus.addEventListener("click", () => { set_cart_quantities({ items: [{ productId: line.id, qty: line.qty - 1 }] }); renderCart(); });
+      const plus = document.createElement("button");
+      plus.type = "button"; plus.className = "secondary"; plus.textContent = "+";
+      plus.setAttribute("aria-label", `Add one ${line.name}`);
+      plus.addEventListener("click", () => { add_to_cart({ productId: line.id, qty: 1 }); renderCart(); });
+      row.append(label, minus, plus);
+      cartEl.appendChild(row);
+    }
+    const total = document.createElement("p");
+    total.innerHTML = `<strong>Cart total: ${fmt(cartTotal)}</strong> (delivery added at order time)`;
+    cartEl.appendChild(total);
+  }
+
+  for (const p of PRODUCTS) {
+    const card = document.createElement("div");
+    card.className = "product";
+    const name = document.createElement("strong"); name.textContent = p.name;
+    const price = document.createElement("span"); price.className = "price"; price.textContent = fmt(p.price);
+    const stock = document.createElement("span"); stock.className = "note"; stock.textContent = `${p.stock} in stock`;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = "Add to cart";
+    btn.addEventListener("click", () => { add_to_cart({ productId: p.id, qty: 1 }); renderCart(); });
+    card.append(name, price, stock, btn);
+    grid.appendChild(card);
+  }
+  renderCart();
+
+  function addMsg(text, cls = "") {
+    const div = document.createElement("div");
+    div.className = "msg " + cls;
+    div.textContent = text;
+    log.appendChild(div);
+    div.scrollIntoView({ block: "nearest" });
+    return div;
+  }
+  addMsg("Hello! I am the assistant for Ada's Phone Accessories (demo shop). Ask me for a charger, earbuds or power bank, or tell me your budget. Open ⚙ AI model settings and add your own key first — the shop pays nothing for AI calls.");
+
+  // Settings (session only; key never leaves the tab except to the provider).
+  const providerEl = document.getElementById("provider");
+  const baseUrlEl = document.getElementById("base-url");
+  const modelEl = document.getElementById("model");
+  const keyEl = document.getElementById("api-key");
+  const settingsStatus = document.getElementById("settings-status");
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("shopfront-settings") || "null");
+    if (saved) { baseUrlEl.value = saved.baseUrl; modelEl.value = saved.model; keyEl.value = saved.apiKey || ""; }
+  } catch { /* fresh tab */ }
+  providerEl.addEventListener("change", () => {
+    if (providerEl.value !== "custom") baseUrlEl.value = providerEl.value;
+    if (providerEl.value.includes("openrouter") && modelEl.value === "alibaba/qwen3.8-flash") {
+      modelEl.value = "qwen/qwen3-32b";
+    }
+  });
+  document.getElementById("save-settings").addEventListener("click", () => {
+    sessionStorage.setItem("shopfront-settings", JSON.stringify({
+      baseUrl: baseUrlEl.value.trim(), model: modelEl.value.trim(), apiKey: keyEl.value.trim(),
+    }));
+    settingsStatus.textContent = "Saved for this tab only. Close the tab to forget it.";
+  });
+  document.getElementById("clear-settings").addEventListener("click", () => {
+    sessionStorage.removeItem("shopfront-settings");
+    keyEl.value = "";
+    settingsStatus.textContent = "Key forgotten.";
+  });
+  const settings = () => ({
+    baseUrl: baseUrlEl.value.trim(), model: modelEl.value.trim(), apiKey: keyEl.value.trim(),
+  });
+
+  // Confirmation dialog for the irreversible demo order.
+  const dialog = document.getElementById("confirm-dialog");
+  const confirmDetails = document.getElementById("confirm-details");
+  function confirmOrder({ args, state }) {
+    return new Promise((resolve) => {
+      const zone = SHOP.deliveryAreas.find((z) => z.area.toLowerCase() === String(args.deliveryArea || "").toLowerCase());
+      const lines = state?.cart || [];
+      const total = (state?.cartTotal || 0) + (zone?.fee || 0);
+      confirmDetails.textContent =
+        `Name: ${args.customerName || "(missing)"}\n` +
+        `Delivery area: ${args.deliveryArea || "(missing)"}${zone ? ` (fee ${fmt(zone.fee)}, ${zone.eta})` : ""}\n` +
+        lines.map((l) => `${l.qty} × ${l.name} — ${fmt(l.lineTotal)}`).join("\n") +
+        `\nTotal with delivery: ${fmt(total)}`;
+      confirmDetails.style.whiteSpace = "pre-wrap";
+      const done = (value) => { dialog.close(); resolve(value); };
+      document.getElementById("confirm-yes").onclick = () => done(true);
+      document.getElementById("confirm-no").onclick = () => done(false);
+      dialog.oncancel = () => resolve(false);
+      dialog.showModal();
+    });
+  }
+
+  let runtime = null;
+  loadRuntime({
+    base: ".",
+    actions: ACTIONS,
+    confirmFn: confirmOrder,
+    onEvent: (e) => {
+      if (e.type === "action") {
+        renderCart();
+        addMsg(`Shop action: ${e.name} → ${JSON.stringify(e.result).slice(0, 300)}`, "tool");
+      }
+    },
+  }).then(({ manifest, network, runtime: rt }) => {
+    runtime = rt;
+    statusEl.textContent = `Agent network "${network.name}" ready (${rt.agents.join(", ")}). Add your key in ⚙ AI model settings, then ask.`;
+    const chips = document.getElementById("sample-queries");
+    for (const q of network.sample_queries || []) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = q;
+      b.addEventListener("click", () => { input.value = q; input.focus(); });
+      chips.appendChild(b);
+    }
+  }).catch((err) => {
+    statusEl.textContent = `The assistant could not load (${err.message}). The shop page and cart still work.`;
+  });
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    if (!runtime) { addMsg("The assistant is still loading. Please wait a moment."); return; }
+    if (!settings().apiKey) {
+      document.getElementById("settings-box").open = true;
+      addMsg("Please add your own AI key in ⚙ AI model settings first. The shop pays nothing for AI calls, so the assistant uses your key in your browser.");
+      return;
+    }
+    input.value = "";
+    addMsg(text, "me");
+    sendBtn.disabled = true;
+    const thinking = addMsg("Thinking…");
+    try {
+      const reply = await runtime.chat(text, settings(), history);
+      thinking.textContent = reply || "(No reply. Please try again.)";
+      history.push({ role: "user", content: text }, { role: "assistant", content: reply || "" });
+    } catch (err) {
+      thinking.textContent = `Sorry, that did not work: ${err.message} Check your key, provider and model in ⚙ AI model settings.`;
+    } finally {
+      sendBtn.disabled = false;
+      renderCart();
+    }
+  }
+  sendBtn.addEventListener("click", send);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  // Make-yours generator: pure client-side, downloads manifest + network JSON.
+  function parseLines(text) {
+    return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const idx = l.lastIndexOf(",");
+      return { name: l.slice(0, idx).trim(), amount: Number(l.slice(idx + 1).replace(/[^\d.]/g, "")) };
+    }).filter((x) => x.name && Number.isFinite(x.amount));
+  }
+  function download(name, obj) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  document.getElementById("gen-download").addEventListener("click", () => {
+    const shop = document.getElementById("gen-shop").value.trim();
+    const products = parseLines(document.getElementById("gen-products").value);
+    const areas = parseLines(document.getElementById("gen-areas").value);
+    const genStatus = document.getElementById("gen-status");
+    if (!shop || !products.length) {
+      genStatus.textContent = "Please add your shop name and at least one product with a price.";
+      return;
+    }
+    const slug = shop.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "my_shop";
+    const catalog = products.map((p) => `- ${p.name}: NGN ${p.amount}`).join("\n");
+    const delivery = areas.length ? areas.map((a) => `- ${a.name}: NGN ${a.amount}`).join("\n") : "- Ask the shop for delivery areas.";
+    const network = {
+      metadata: { description: `${shop} — customers and other agents can ask about products, prices and delivery in simple English.` },
+      tools: [{
+        name: "shop_assistant",
+        function: {
+          description: `Assistant for ${shop}. Answers questions about products, prices and delivery areas.`,
+          parameters: { type: "object", properties: { request: { type: "string" } }, required: ["request"] },
+        },
+        instructions:
+          `You are the assistant for ${shop}. Reply in simple, clear English. ` +
+          `Only use these facts; never invent products, prices or fees.\nProducts:\n${catalog}\nDelivery areas and fees:\n${delivery}\n` +
+          `You cannot collect payment. If asked for something not listed, say so plainly and suggest contacting the shop directly.`,
+        tools: [],
+      }],
+    };
+    const manifest = {
+      brand: `${shop} Assistant`,
+      networks: [{
+        name: slug,
+        front_man: "shop_assistant",
+        hocon: `./${slug}.network.json`,
+        description: `Ask about products, prices and delivery at ${shop}.`,
+        sample_queries: [`What do you sell at ${shop}?`, "How much is delivery?"],
+        tags: ["agentified-website", "small-business", "shop"],
+      }],
+      llm_router: { base_url: "https://api.otari.ai/api/v1", byok_router: "https://api.otari.ai/api/v1" },
+      allowed_peers: [],
+      peer_policy: { mode: "closed", note: "Calls no partner sites. Other agentic websites may call this network." },
+      theme: { primary: "#0b6e4f" },
+    };
+    download("agent-manifest.json", manifest);
+    download(`${slug}.network.json`, network);
+    genStatus.textContent =
+      `Downloaded agent-manifest.json and ${slug}.network.json. Next: put both files on a free static HTTPS host (GitHub Pages, Cloudflare Pages or Netlify) next to your shop page, with Access-Control-Allow-Origin: * on the JSON files. Note: this starter network answers from its instructions; for live cart actions like this demo, add website_* site actions to your page.`;
+  });
+</script>
+</body>
+</html>
