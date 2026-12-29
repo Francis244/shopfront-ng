@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopfront NG action bridge</title>
+</head>
+<body>
+<h1>Shopfront NG action bridge</h1>
+<p>This page lets other agentic websites read this demo shop's public catalog and
+delivery areas. Only read actions are shared: <code>get_shop_state</code> and
+<code>search_products</code>. Cart changes and orders stay on the shop's own page,
+where the visitor confirms them.</p>
+<p>Send a <code>postMessage</code> of the form
+<code>{type:"shopfront-action", id, action, args}</code>; the reply is
+<code>{type:"shopfront-action-result", id, result}</code>.</p>
+<script type="module">
+  import { get_shop_state, search_products } from "../site-actions.js";
+  const READ_ACTIONS = { get_shop_state, search_products };
+  window.addEventListener("message", (event) => {
+    const data = event.data || {};
+    if (data.type !== "shopfront-action") return;
+    const handler = READ_ACTIONS[data.action];
+    const result = handler
+      ? handler(data.args || {})
+      : { ok: false, error: `Action not shared with other sites: ${data.action}` };
+    event.source?.postMessage(
+      { type: "shopfront-action-result", id: data.id, result },
+      { targetOrigin: event.origin }
+    );
+  });
+</script>
+</body>
+</html>
