@@ -1,7 +1,10 @@
 # Shopfront NG — deployed, not submitted
 
 Open Agentic Web Challenge entry, built 29 Dec 2026. Deployed free on GitHub Pages
-(HTTPS) on 29 Dec 2026 after Francis approved deployment. **Not submitted yet** —
+(HTTPS) on 29 Dec 2026 after Francis approved deployment:
+**https://francis244.github.io/shopfront-ng/** (repo: Francis244/shopfront-ng).
+Verified live 29 Dec 2026: page, manifest, network, links, runtime, bridge and
+agent-card all return 200 with `Access-Control-Allow-Origin: *`. **Not submitted yet** —
 Devpost submission and the demo video in Francis's own voice are still pending.
 
 What it is: a fictional Enugu phone-accessories demo shop (sample prices, no payment)
